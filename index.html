@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>오델로 게임</title>
+
+<style>
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: #f2f2f2;
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+
+  h1 {
+    margin-bottom: 10px;
+  }
+
+  #info {
+    font-size: 20px;
+    font-weight: bold;
+    margin-bottom: 15px;
+  }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 70px);
+    grid-template-rows: repeat(8, 70px);
+    gap: 2px;
+    background: #14532d;
+    padding: 6px;
+    border-radius: 12px;
+  }
+
+  .cell {
+    width: 70px;
+    height: 70px;
+    background: #16a34a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .cell.valid:hover {
+    background: #22c55e;
+  }
+
+  .cell.valid::after {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.6);
+    position: absolute;
+  }
+
+  .disc {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+  }
+
+  .black {
+    background: #111;
+  }
+
+  .white {
+    background: white;
+    border: 1px solid #ccc;
+  }
+
+  #score {
+    margin-top: 18px;
+    font-size: 18px;
+    font-weight: bold;
+  }
+
+  button {
+    margin-top: 18px;
+    padding: 10px 18px;
+    font-size: 16px;
+    border: none;
+    border-radius: 8px;
+    background: #222;
+    color: white;
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: #444;
+  }
+</style>
+</head>
+
+<body>
+
+<h1>오델로</h1>
+
+<div id="info">현재 턴: 흑</div>
+
+<div id="board"></div>
+
+<div id="score">
+  흑: <span id="blackScore">2</span> |
+  백: <span id="whiteScore">2</span>
+</div>
+
+<button onclick="resetGame()">다시 시작</button>
+
+<script>
+  const boardElement = document.getElementById("board");
+  const info = document.getElementById("info");
+  const blackScore = document.getElementById("blackScore");
+  const whiteScore = document.getElementById("whiteScore");
+
+  let board = [];
+  let currentPlayer = "black";
+
+  const directions = [
+    [-1, -1], [-1, 0], [-1, 1],
+    [0, -1],           [0, 1],
+    [1, -1],  [1, 0], [1, 1]
+  ];
+
+  function initBoard() {
+    board = Array(8).fill().map(() => Array(8).fill(null));
+
+    board[3][3] = "white";
+    board[3][4] = "black";
+    board[4][3] = "black";
+    board[4][4] = "white";
+
+    currentPlayer = "black";
+
+    renderBoard();
+    updateScore();
+  }
+
+  function renderBoard() {
+    boardElement.innerHTML = "";
+
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        const cell = document.createElement("div");
+        cell.classList.add("cell");
+
+        const valid = getFlips(row, col, currentPlayer).length > 0;
+
+        if (!board[row][col] && valid) {
+          cell.classList.add("valid");
+        }
+
+        cell.addEventListener("click", () => placeDisc(row, col));
+
+        if (board[row][col]) {
+          const disc = document.createElement("div");
+          disc.classList.add("disc");
+          disc.classList.add(board[row][col]);
+          cell.appendChild(disc);
+        }
+
+        boardElement.appendChild(cell);
+      }
+    }
+
+    info.innerText = `현재 턴: ${currentPlayer === "black" ? "흑" : "백"}`;
+  }
+
+  function getFlips(row, col, player) {
+    if (board[row][col]) return [];
+
+    const opponent = player === "black" ? "white" : "black";
+    let flips = [];
+
+    for (const [dx, dy] of directions) {
+      let r = row + dx;
+      let c = col + dy;
+
+      let temp = [];
+
+      while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+        if (board[r][c] === opponent) {
+          temp.push([r, c]);
+        } else if (board[r][c] === player) {
+          if (temp.length > 0) {
+            flips = flips.concat(temp);
+          }
+          break;
+        } else {
+          break;
+        }
+
+        r += dx;
+        c += dy;
+      }
+    }
+
+    return flips;
+  }
+
+  function placeDisc(row, col) {
+    const flips = getFlips(row, col, currentPlayer);
+
+    if (flips.length === 0) return;
+
+    board[row][col] = currentPlayer;
+
+    flips.forEach(([r, c]) => {
+      board[r][c] = currentPlayer;
+    });
+
+    currentPlayer = currentPlayer === "black" ? "white" : "black";
+
+    if (!hasValidMove(currentPlayer)) {
+      currentPlayer = currentPlayer === "black" ? "white" : "black";
+
+      if (!hasValidMove(currentPlayer)) {
+        endGame();
+        return;
+      }
+    }
+
+    renderBoard();
+    updateScore();
+  }
+
+  function hasValidMove(player) {
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        if (getFlips(row, col, player).length > 0) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  function updateScore() {
+    let black = 0;
+    let white = 0;
+
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        if (board[row][col] === "black") black++;
+        if (board[row][col] === "white") white++;
+      }
+    }
+
+    blackScore.innerText = black;
+    whiteScore.innerText = white;
+  }
+
+  function endGame() {
+    updateScore();
+
+    const black = Number(blackScore.innerText);
+    const white = Number(whiteScore.innerText);
+
+    let result = "";
+
+    if (black > white) result = "흑 승리!";
+    else if (white > black) result = "백 승리!";
+    else result = "무승부!";
+
+    info.innerText = `게임 종료 - ${result}`;
+  }
+
+  function resetGame() {
+    initBoard();
+  }
+
+  initBoard();
+</script>
+
+</body>
+</html>
